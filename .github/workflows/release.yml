@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      matrix:
+        include:
+          - name: windows-x86_64
+            os: windows-latest
+          - name: linux-x86_64
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      # snippets.exe and install.ps1 side by side: install.ps1 installs that exe.
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "snippets-$env:GITHUB_REF_NAME-${{ matrix.name }}"
+          New-Item -ItemType Directory -Path $name | Out-Null
+          Copy-Item target/release/snippets.exe, install.ps1, README.md, LICENSE, THIRD-PARTY-LICENSES.txt -Destination $name
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Compress-Archive -Path $name -DestinationPath "dist/$name.zip"
+
+      # The snippets program and install.sh side by side: install.sh installs that program.
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          name="snippets-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir "$name" dist
+          cp target/release/snippets install.sh README.md LICENSE THIRD-PARTY-LICENSES.txt "$name/"
+          chmod 0755 "$name/snippets" "$name/install.sh"
+          tar czf "dist/$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Snippets $GITHUB_REF_NAME" \
+            --generate-notes
