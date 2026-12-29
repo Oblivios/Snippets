@@ -1,6 +1,6 @@
 [package]
 name = "snippets"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Type a short code anywhere, get the full text."
 license = "MIT"

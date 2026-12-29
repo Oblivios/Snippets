@@ -58,6 +58,10 @@ The programs are not signed, so Windows may warn about the download. Each releas
     cd snippets-*-linux-x86_64
     ./install.sh
 
+The program in the archive is for 64-bit Intel and AMD processors and needs glibc 2.35 or
+later: Ubuntu 22.04, Debian 12, or anything newer (`ldd --version` tells yours). On an
+older system or another processor, build from source.
+
 From a clone of this repository `./install.sh` builds it first. Options:
 
     ./install.sh --config <file>   use another settings file
